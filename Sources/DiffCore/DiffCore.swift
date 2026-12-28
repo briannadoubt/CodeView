@@ -173,13 +173,20 @@ public struct HiddenContextBlock: Identifiable, Hashable, Sendable {
     public let hunkID: DiffHunk.ID
     public let range: Range<Int>
     public let hiddenLineCount: Int
+    /// The full hidden range before any chunks were revealed.
+    public let originalRange: Range<Int>
 
     public init(id: String, fileID: DiffFile.ID, hunkID: DiffHunk.ID, range: Range<Int>) {
+        self.init(id: id, fileID: fileID, hunkID: hunkID, range: range, originalRange: range)
+    }
+
+    init(id: String, fileID: DiffFile.ID, hunkID: DiffHunk.ID, range: Range<Int>, originalRange: Range<Int>) {
         self.id = id
         self.fileID = fileID
         self.hunkID = hunkID
         self.range = range
         self.hiddenLineCount = range.count
+        self.originalRange = originalRange
     }
 }
 
@@ -364,7 +371,8 @@ public enum DiffCoreEngine {
                         id: blockID,
                         fileID: fileID,
                         hunkID: hunk.id,
-                        range: remainingRange
+                        range: remainingRange,
+                        originalRange: hiddenRange
                     )
                     rows.append(
                         VisibleDiffRow(
