@@ -174,10 +174,10 @@ public final class DiffController: DiffControlling, @unchecked Sendable {
         let nextState = hiddenContextExpansionStates[block.id, default: .init()].applying(
             direction,
             lineCount: lineCount,
-            in: block.range
+            in: block.originalRange
         )
 
-        if nextState.remainingRange(in: block.range) == nil {
+        if nextState.remainingRange(in: block.originalRange) == nil {
             markBlockExpanded(block.id)
         } else {
             hiddenContextExpansionStates[block.id] = nextState

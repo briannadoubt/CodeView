@@ -120,3 +120,52 @@ import Testing
     #expect(controller.expandedBlockIDs.contains("block-1"))
     #expect(controller.hiddenContextExpansionStates["block-1"] == nil)
 }
+
+@Test func repeatedExpansionUsesOriginalRangeAcrossRenderedRows() throws {
+    let lines = (0..<106).map { index in
+        DiffLine(id: String(index), kind: .context, oldLineNumber: index + 1, newLineNumber: index + 1, text: "line \(index)")
+    }
+    let file = DiffFile(id: "f", path: "file.swift", hunks: [
+        DiffHunk(id: "h", header: "@@", lines: lines)
+    ])
+    let controller = DiffController()
+    let configuration = DiffFlatteningConfiguration(visibleContextRadius: 3, expansionChunkSize: 20)
+
+    func renderedBlock() -> HiddenContextBlock? {
+        DiffCoreEngine.rows(
+            for: file,
+            fullyExpandedBlockIDs: controller.expandedBlockIDs,
+            partiallyExpandedBlocks: controller.hiddenContextExpansionStates,
+            configuration: configuration
+        ).compactMap { row in
+            if case let .hiddenContext(block) = row.kind { return block }
+            return nil
+        }.first
+    }
+
+    let initial = try #require(renderedBlock())
+    #expect(initial.range == 3..<103)
+
+    controller.revealHiddenContext(initial, direction: .up, lineCount: 20)
+    let second = try #require(renderedBlock())
+    #expect(second.range == 23..<103)
+
+    controller.revealHiddenContext(second, direction: .down, lineCount: 20)
+    let third = try #require(renderedBlock())
+    #expect(third.range == 23..<83)
+
+    controller.revealHiddenContext(third, direction: .up, lineCount: 20)
+    let fourth = try #require(renderedBlock())
+    #expect(fourth.range == 43..<83)
+    #expect(fourth.hiddenLineCount == 40)
+    #expect(!controller.expandedBlockIDs.contains(initial.id))
+
+    controller.revealHiddenContext(fourth, direction: .down, lineCount: 20)
+    let fifth = try #require(renderedBlock())
+    #expect(fifth.range == 43..<63)
+
+    controller.revealHiddenContext(fifth, direction: .up, lineCount: 20)
+    #expect(renderedBlock() == nil)
+    #expect(controller.expandedBlockIDs.contains(initial.id))
+    #expect(controller.hiddenContextExpansionStates[initial.id] == nil)
+}
